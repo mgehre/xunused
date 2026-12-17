@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [14, 15, 16, 17, 18]
+        version: [14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
         os: [ubuntu-22.04]
     
     steps:
@@ -37,7 +37,7 @@ jobs:
     - name: Build xunused for Clang/LLVM ${{ matrix.version }}
       run: |
         mkdir build
-        cmake -B build
+        cmake -B build -DLLVM_VERSION_REQUIRED=${{ matrix.version }}
         make -C build
 
     - name: Run tests

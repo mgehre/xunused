@@ -3,10 +3,13 @@
 #include "clang/ASTMatchers/ASTMatchFinder.h"
 #include "clang/ASTMatchers/ASTMatchers.h"
 #include "clang/Basic/Version.h"
-#include "clang/Driver/Options.h"
 #include "clang/Frontend/ASTConsumers.h"
 #include "clang/Frontend/FrontendActions.h"
+#if CLANG_VERSION_MAJOR >= 23
+#include "clang/UnifiedSymbolResolution/USRGeneration.h"
+#else
 #include "clang/Index/USRGeneration.h"
+#endif
 #include "clang/Tooling/AllTUsExecution.h"
 #include "clang/Tooling/Tooling.h"
 #include "llvm/Support/Signals.h"

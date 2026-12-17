@@ -17,7 +17,7 @@ int main() { auto v = new int(5); delete v; return 0; }
 [
   {
     "directory": "TESTDIR",
-    "command": "cc -c TESTDIR/global-delete.cc",
+    "command": "cc -fno-sized-deallocation -c TESTDIR/global-delete.cc",
     "file": "TESTDIR/global-delete.cc"
   }
 ]
