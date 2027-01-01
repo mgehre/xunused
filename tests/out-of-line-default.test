@@ -1,0 +1,41 @@
+// This is an LLVM-style lit test that uses FileCheck.
+// The test checks that out-of-line '= default' special member functions
+// (for example on pimpl classes) are not reported as unused.
+//
+// RUN: rm -rf %t && mkdir -p %t
+// RUN: split-file %s %t
+// RUN: sed -e "s|TESTDIR|%t|g" %t/compile_commands.json.in > %t/compile_commands.json
+// RUN: xunused %t/compile_commands.json 2>&1 | FileCheck %s
+// CHECK-NOT: Foo::Foo
+// CHECK-NOT: Foo::operator=
+// CHECK: warning: Function 'unused' is unused
+
+//--- pimpl.h
+#include <memory>
+struct Foo {
+  struct Impl;
+  std::unique_ptr<Impl> impl;
+  Foo();
+  ~Foo();
+  Foo(Foo &&) noexcept;
+  Foo &operator=(Foo &&) noexcept;
+};
+
+//--- pimpl.cc
+#include "pimpl.h"
+struct Foo::Impl {};
+Foo::Foo() = default;
+Foo::~Foo() = default;
+Foo::Foo(Foo &&) noexcept = default;
+Foo &Foo::operator=(Foo &&) noexcept = default;
+void unused() {}
+int main() { Foo f; return 0; }
+
+//--- compile_commands.json.in
+[
+  {
+    "directory": "TESTDIR",
+    "command": "c++ -c TESTDIR/pimpl.cc",
+    "file": "TESTDIR/pimpl.cc"
+  }
+]

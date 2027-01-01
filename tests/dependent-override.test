@@ -1,0 +1,39 @@
+// This is an LLVM-style lit test that uses FileCheck.
+// The test checks that 'override' methods in class templates inheriting from
+// a dependent base class are not reported as unused.
+//
+// RUN: rm -rf %t && mkdir -p %t
+// RUN: split-file %s %t
+// RUN: sed -e "s|TESTDIR|%t|g" %t/compile_commands.json.in > %t/compile_commands.json
+// RUN: xunused %t/compile_commands.json 2>&1 | FileCheck %s
+// CHECK-NOT: Derived::poll
+// CHECK: warning: Function 'Derived::helper' is unused
+
+//--- dependent-override.cc
+template <typename T>
+struct Base {
+  virtual T poll() = 0;
+  virtual ~Base() = default;
+};
+
+template <typename T>
+struct Derived : Base<T> {
+  T poll() override { return T{}; }
+  void helper() {}
+};
+
+static int run(Base<int> &b) { return b.poll(); }
+
+int main() {
+  Derived<int> d;
+  return run(d);
+}
+
+//--- compile_commands.json.in
+[
+  {
+    "directory": "TESTDIR",
+    "command": "c++ -c TESTDIR/dependent-override.cc",
+    "file": "TESTDIR/dependent-override.cc"
+  }
+]

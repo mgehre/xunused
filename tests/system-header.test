@@ -1,0 +1,41 @@
+// This is an LLVM-style lit test that uses FileCheck.
+// The test checks that calls to a function declared in a header included via
+// -isystem are ignored by default, and recorded when --include-system-header-uses
+// is passed.
+//
+// RUN: rm -rf %t && mkdir -p %t
+// RUN: split-file %s %t
+// RUN: sed -e "s|TESTDIR|%t|g" %t/compile_commands.json.in > %t/compile_commands.json
+// RUN: xunused %t/compile_commands.json 2>&1 | FileCheck %s --check-prefix=DEFAULT
+// RUN: xunused --include-system-header-uses --report-functions %t/compile_commands.json 2>&1 | FileCheck %s --check-prefix=OPTIN
+// DEFAULT: warning: Function 'lib_fn' is unused
+// DEFAULT: warning: Function 'lib_unused' is unused
+// OPTIN: Function 'lib_fn' uses=1
+// OPTIN: warning: Function 'lib_unused' is unused
+
+//--- sysinc/lib.h
+void lib_fn();
+void lib_unused();
+
+//--- lib.cc
+#include "lib.h"
+void lib_fn() {}
+void lib_unused() {}
+
+//--- app.cc
+#include <lib.h>
+int main() { lib_fn(); return 0; }
+
+//--- compile_commands.json.in
+[
+  {
+    "directory": "TESTDIR",
+    "command": "c++ -ITESTDIR/sysinc -c TESTDIR/lib.cc",
+    "file": "TESTDIR/lib.cc"
+  },
+  {
+    "directory": "TESTDIR",
+    "command": "c++ -isystem TESTDIR/sysinc -c TESTDIR/app.cc",
+    "file": "TESTDIR/app.cc"
+  }
+]

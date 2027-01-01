@@ -52,6 +52,16 @@ struct DefInfo {
 std::mutex Mutex;
 std::map<std::string, DefInfo> AllDecls;
 
+static llvm::cl::OptionCategory XUnusedCategory("xunused options");
+static llvm::cl::opt<bool> reportFunctions(
+    "report-functions",
+    llvm::cl::desc("Report (to stdout) the number of times a candidate function was used."),
+    llvm::cl::cat(XUnusedCategory));
+static llvm::cl::opt<bool> includeSystemHeaderUses(
+    "include-system-header-uses",
+    llvm::cl::desc("Record uses of functions declared in system headers (-isystem)."),
+    llvm::cl::cat(XUnusedCategory));
+
 bool getUSRForDecl(const Decl *Decl, std::string &USR) {
   llvm::SmallVector<char, 128> Buff;
 
@@ -148,8 +158,9 @@ public:
     if (isCompilerGenerated(FD))
         return;
 
-    // ignore uses of declarations mentioned in a system header
-    if (SM->isInSystemHeader(FD->getSourceRange().getBegin()))
+    // ignore uses of declarations mentioned in a system header unless opted in
+    if (!includeSystemHeaderUses &&
+        SM->isInSystemHeader(FD->getSourceRange().getBegin()))
       return;
 
     if (FD->isTemplateInstantiation()) {
@@ -167,7 +178,7 @@ public:
   }
   void run(const MatchFinder::MatchResult &Result) override {
     if (const auto *F = Result.Nodes.getNodeAs<FunctionDecl>("fnDecl")) {
-      if (!F->hasBody())
+      if (!F->hasBody() || F->isDefaulted())
         return; // Ignore '= delete' and '= default' definitions.
 
       if (auto *Templ = F->getInstantiatedFromMemberFunction())
@@ -187,13 +198,14 @@ public:
 
       auto *MD = dyn_cast<CXXMethodDecl>(F);
       if (MD) {
-        if (MD->isVirtual()
+        if (
         #if CLANG_VERSION_MAJOR >= 18
-          && !MD->isPureVirtual()
+          !MD->isPureVirtual()
         #else
-          && !MD->isPure()
+          !MD->isPure()
         #endif
-          && MD->size_overridden_methods())
+          && ((MD->isVirtual() && MD->size_overridden_methods()) ||
+              MD->hasAttr<OverrideAttr>()))
           return; // overriding method
         if (isa<CXXDestructorDecl>(MD))
           return; // We don't see uses of destructors.
@@ -285,9 +297,6 @@ int main(int argc, const char **argv) {
   )";
 
   tooling::ExecutorName.setInitialValue("all-TUs");
-  static llvm::cl::OptionCategory XUnusedCategory("xunused options");
-  static llvm::cl::opt<bool> reportFunctions("report-functions",
-          llvm::cl::desc("Report (to stdout) the number of times a candidate function was used."), llvm::cl::cat(XUnusedCategory));
 
   auto Executor = clang::tooling::createExecutorFromCommandLineArgs(
       argc, argv, XUnusedCategory, Overview);
